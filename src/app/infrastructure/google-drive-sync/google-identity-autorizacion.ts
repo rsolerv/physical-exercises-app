@@ -51,6 +51,10 @@ export class GoogleIdentityAutorizacion extends GoogleAutorizacionPort {
     }
   }
 
+  restaurarCuentaConectada(correo: string): void {
+    this.correoConectado = correo.trim() || null;
+  }
+
   async obtenerTokenAcceso(): Promise<string> {
     if (!this.correoConectado) throw new ErrorAutorizacionGoogle();
     if (this.tokenAcceso && this.caducaEn - Date.now() > MARGEN_RENOVACION_MS) return this.tokenAcceso;

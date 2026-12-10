@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AjustesRepositoryPort } from '../../../src/app/application/ports/ajustes-repository.port';
+import { GoogleAutorizacionPort } from '../../../src/app/application/ports/google-autorizacion.port';
 import { SincronizarUseCase } from '../../../src/app/application/casos-uso/sincronizar.use-case';
 import { MensajeFeedbackService } from '../../../src/app/presentation/compartido/ui/mensaje-feedback.service';
 import { SincronizarAlIniciarService } from '../../../src/app/presentation/sincronizacion/sincronizar-al-iniciar.service';
@@ -12,10 +13,15 @@ describe('SincronizarAlIniciarService', () => {
   let navegar: ReturnType<typeof vi.fn>;
   let mostrarExito: ReturnType<typeof vi.fn>;
   let mostrarError: ReturnType<typeof vi.fn>;
+  let restaurarCuentaConectada: ReturnType<typeof vi.fn>;
 
   function configurar(metodoSincronizacion: 'github' | 'google' | null) {
-    obtenerAjustes = vi.fn().mockResolvedValue({ metodoSincronizacion });
+    obtenerAjustes = vi.fn().mockResolvedValue({
+      metodoSincronizacion,
+      cuentaGoogle: metodoSincronizacion === 'google' ? 'raquel@example.com' : null,
+    });
     sincronizar = vi.fn();
+    restaurarCuentaConectada = vi.fn();
     navegar = vi.fn().mockResolvedValue(true);
     mostrarExito = vi.fn();
     mostrarError = vi.fn();
@@ -23,6 +29,7 @@ describe('SincronizarAlIniciarService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AjustesRepositoryPort, useValue: { obtener: obtenerAjustes } },
+        { provide: GoogleAutorizacionPort, useValue: { restaurarCuentaConectada } },
         { provide: SincronizarUseCase, useValue: { sincronizar } },
         { provide: Router, useValue: { navigateByUrl: navegar } },
         { provide: MensajeFeedbackService, useValue: { mostrarExito, mostrarError } },
@@ -51,6 +58,11 @@ describe('SincronizarAlIniciarService', () => {
     expect(sincronizar).toHaveBeenCalledOnce();
     expect(mostrarExito).toHaveBeenCalledWith('Sincronización automática completada.');
     expect(mostrarError).not.toHaveBeenCalled();
+    if (metodo === 'google') {
+      expect(restaurarCuentaConectada).toHaveBeenCalledWith('raquel@example.com');
+    } else {
+      expect(restaurarCuentaConectada).not.toHaveBeenCalled();
+    }
   });
 
   it('no muestra ni resuelve conflictos durante la sincronización de inicio', async () => {

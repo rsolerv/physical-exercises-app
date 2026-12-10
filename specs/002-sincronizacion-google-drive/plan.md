@@ -10,7 +10,7 @@ Hoy sincronizar exige una cuenta de GitHub, un repositorio privado y un token co
 
 Enfoque técnico (detalle en [research.md](./research.md)):
 
-- **Autorización**: modelo de tokens de Google Identity Services, sin servidor ni secreto de cliente; el token vive solo en memoria y se renueva al pulsar "Sincronizar ahora".
+- **Autorización**: modelo de tokens de Google Identity Services, sin servidor ni secreto de cliente; el token vive solo en memoria. Al abrir la app se restaura desde SQLite únicamente el correo de la cuenta para renovar el token con `prompt: ''` y `login_hint`; nunca se persiste el token.
 - **Almacenamiento**: carpeta de datos de la aplicación en Drive (permiso no sensible `drive.appdata`), con la misma estructura de `datos.json` e imágenes.
 - **Arquitectura**: un puerto neutro `ProveedorSincronizacionPort` con dos adaptadores (GitHub, sin cambios funcionales, y Google), un caso de uso de sincronización sin conocimiento del proveedor y una regla pura de dominio para tratar como primera sincronización cualquier cambio de método o cuenta.
 - **Copia manual**: un ZIP con `datos.json` y los archivos `imagenes/<id>.json` hermanos, validado por una función pura de dominio antes de importar; `fflate` se limita a Presentation para empaquetar y abrir el archivo.
@@ -42,7 +42,7 @@ El alcance viene de la spec (historias 1–5, FR-001–FR-027, SC-001–SC-011).
 - Ninguna operación sobre un método (conectar, editar, desconectar, olvidar) puede borrar o invalidar los datos de acceso del otro (FR-016, FR-017).
 - Texto visible en español de España y sin jerga técnica en el flujo de Google (FR-021).
 - El token de acceso solo en memoria; nunca en ajustes, documentos sincronizados ni ficheros de copia (FR-018).
-- La renovación del token cuelga siempre de la pulsación de "Sincronizar ahora", un gesto de usuario.
+- La renovación del token se intenta al sincronizar, también durante el inicio automático, usando el correo guardado como `login_hint`; solo se conserva el token en memoria. Si Google requiere interacción, se ofrece volver a conectar.
 - Drive v3 no ofrece, según la documentación consultada, escritura condicional atómica: la protección de FR-009 es una comprobación de versión inmediatamente anterior a escribir (limitación conocida, ver research.md sección 4).
 
 **Scale/Scope**: Un usuario por cuenta y por instalación; sin datos compartidos. Un proveedor nuevo (Google) y la copia manual; otros destinos quedan fuera.

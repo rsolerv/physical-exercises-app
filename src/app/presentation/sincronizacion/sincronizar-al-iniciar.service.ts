@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AjustesRepositoryPort } from '../../application/ports/ajustes-repository.port';
+import { GoogleAutorizacionPort } from '../../application/ports/google-autorizacion.port';
 import { SincronizarUseCase } from '../../application/casos-uso/sincronizar.use-case';
 import { MensajeFeedbackService } from '../compartido/ui/mensaje-feedback.service';
 import { ErrorAutorizacionGoogle } from '../../domain/errores/errores-dominio';
@@ -8,6 +9,7 @@ import { ErrorAutorizacionGoogle } from '../../domain/errores/errores-dominio';
 @Injectable({ providedIn: 'root' })
 export class SincronizarAlIniciarService {
   private readonly ajustesRepository = inject(AjustesRepositoryPort);
+  private readonly googleAutorizacion = inject(GoogleAutorizacionPort);
   private readonly sincronizar = inject(SincronizarUseCase);
   private readonly mensajeFeedback = inject(MensajeFeedbackService);
   private readonly router = inject(Router);
@@ -24,6 +26,9 @@ export class SincronizarAlIniciarService {
     try {
       const ajustes = await this.ajustesRepository.obtener();
       if (ajustes.metodoSincronizacion === null) return;
+      if (ajustes.metodoSincronizacion === 'google' && ajustes.cuentaGoogle) {
+        this.googleAutorizacion.restaurarCuentaConectada(ajustes.cuentaGoogle);
+      }
 
       const resultado = await this.sincronizar.sincronizar();
       if (!resultado) return;

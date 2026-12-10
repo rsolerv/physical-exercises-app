@@ -218,6 +218,21 @@ describe('GoogleIdentityAutorizacion', () => {
     expect(google.requestAccessToken).toHaveBeenLastCalledWith({ prompt: '' });
   });
 
+  it('renueva la sesión restaurada tras reabrir la aplicación sin persistir el token', async () => {
+    const google = crearApiGoogle();
+    configurar(google.api);
+    autorizado.restaurarCuentaConectada('raquel@example.com');
+
+    await expect(autorizado.obtenerTokenAcceso()).resolves.toBe('token-en-memoria');
+
+    expect(google.initTokenClient).toHaveBeenCalledWith(
+      expect.objectContaining({ login_hint: 'raquel@example.com' }),
+    );
+    expect(google.requestAccessToken).toHaveBeenCalledWith({ prompt: '' });
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
   it('traduce el fallo al renovar el token a ErrorAutorizacionGoogle', async () => {
     const google = crearApiGoogle({ expiraEn: '1' });
     configurar(google.api);
