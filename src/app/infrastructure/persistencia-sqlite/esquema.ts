@@ -93,7 +93,8 @@ CREATE TABLE IF NOT EXISTS ajustes_aplicacion (
   catalogo_predefinido_cargado INTEGER NOT NULL DEFAULT 0,
   metodo_sincronizacion TEXT,
   cuenta_google TEXT,
-  destino_ultima_sincronizacion TEXT
+  destino_ultima_sincronizacion TEXT,
+  sesion_google TEXT
 );
 
 INSERT OR IGNORE INTO ajustes_aplicacion (id) VALUES (1);

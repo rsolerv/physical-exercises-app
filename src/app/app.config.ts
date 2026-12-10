@@ -20,6 +20,8 @@ import { GitHubSyncPort } from './application/ports/github-sync.port';
 import { RepositorioComunPort } from './application/ports/repositorio-comun.port';
 import { ProveedorSincronizacionPort } from './application/ports/proveedor-sincronizacion.port';
 import { GoogleAutorizacionPort } from './application/ports/google-autorizacion.port';
+import { SesionGoogleRepositoryPort } from './application/ports/sesion-google-repository.port';
+import { SesionGoogleRepositorySqlite } from './infrastructure/persistencia-sqlite/sesion-google-repository.sqlite';
 import { GithubSyncAdapter } from './infrastructure/github-sync/github-sync.adapter';
 import { RepositorioComunAdapter } from './infrastructure/repositorio-comun/repositorio-comun.adapter';
 import { ProveedorGoogleDriveSync } from './infrastructure/google-drive-sync/proveedor-google-drive-sync';
@@ -52,6 +54,7 @@ export const appConfig: ApplicationConfig = {
     { provide: ProveedorSincronizacionPort, useExisting: ProveedorSincronizacionSeleccionado },
     { provide: GOOGLE_DRIVE_SYNC_PROVIDER, useExisting: ProveedorGoogleDriveSync },
     { provide: GoogleAutorizacionPort, useExisting: GoogleIdentityAutorizacion },
+    { provide: SesionGoogleRepositoryPort, useExisting: SesionGoogleRepositorySqlite },
     { provide: SembrarCatalogoPredefinidoPort, useExisting: SembrarCatalogoPredefinidoUseCase },
     // Carga toda la información almacenada y siembra el catálogo predefinido al abrir la app (FR-001, FR-034).
     provideAppInitializer(() => inject(ArrancarAplicacionUseCase).ejecutar()),

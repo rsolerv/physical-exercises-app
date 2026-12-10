@@ -10,7 +10,7 @@ Hoy sincronizar exige una cuenta de GitHub, un repositorio privado y un token co
 
 Enfoque técnico (detalle en [research.md](./research.md)):
 
-- **Autorización**: modelo de tokens de Google Identity Services, sin servidor ni secreto de cliente; el token vive solo en memoria. Al abrir la app se restaura desde SQLite únicamente el correo de la cuenta para renovar el token con `prompt: ''` y `login_hint`; nunca se persiste el token.
+- **Autorización**: modelo de tokens de Google Identity Services, sin servidor ni secreto de cliente. El token temporal, su caducidad y su cuenta se guardan en SQLite mientras están vigentes para no pedir la cuenta al reabrir la app; si han caducado, no se abre ninguna ventana al iniciar (solo un mensaje rápido) y la sincronización manual renueva con `prompt: ''` y `login_hint` (enmienda 2026-12-10, research.md sección 1).
 - **Almacenamiento**: carpeta de datos de la aplicación en Drive (permiso no sensible `drive.appdata`), con la misma estructura de `datos.json` e imágenes.
 - **Arquitectura**: un puerto neutro `ProveedorSincronizacionPort` con dos adaptadores (GitHub, sin cambios funcionales, y Google), un caso de uso de sincronización sin conocimiento del proveedor y una regla pura de dominio para tratar como primera sincronización cualquier cambio de método o cuenta.
 - **Copia manual**: un ZIP con `datos.json` y los archivos `imagenes/<id>.json` hermanos, validado por una función pura de dominio antes de importar; `fflate` se limita a Presentation para empaquetar y abrir el archivo.
@@ -26,7 +26,7 @@ El alcance viene de la spec (historias 1–5, FR-001–FR-027, SC-001–SC-011).
 
 **Primary Dependencies**: Angular standalone, Signals, Signal Forms, Angular Material 3 y `HttpClient` ya instalados; `fflate` para ZIP local en Presentation. Dependencia externa en tiempo de ejecución: el script de Google Identity Services, cargado bajo demanda desde el dominio de Google (no puede incluirse en el paquete).
 
-**Storage**: SQLite WASM (como en la feature 001). Se amplía la entidad técnica Ajustes de aplicación con `metodo_sincronizacion` (método activo) y `cuenta_google`, y se crea la tabla `sincronizacion_destino` (versión, cambios pendientes y fecha por destino) con migración compatible que conserva las columnas antiguas sin usarlas ([data-model.md](./data-model.md)). Los datos remotos viven en la carpeta de datos de la aplicación en Google Drive de cada persona. El token de Google no se persiste; las credenciales de GitHub y la cuenta de Google se conservan simultáneamente.
+**Storage**: SQLite WASM (como en la feature 001). Se amplía la entidad técnica Ajustes de aplicación con `metodo_sincronizacion` (método activo) y `cuenta_google`, y se crea la tabla `sincronizacion_destino` (versión, cambios pendientes y fecha por destino) con migración compatible que conserva las columnas antiguas sin usarlas ([data-model.md](./data-model.md)). Los datos remotos viven en la carpeta de datos de la aplicación en Google Drive de cada persona. El token temporal de Google se guarda en la columna `sesion_google` mientras está vigente; las credenciales de GitHub y la cuenta de Google se conservan simultáneamente.
 
 **Testing**: Vitest y Angular `TestBed`, test-first, con dobles de Google (sin cuenta ni red). Cobertura mínima del 80 % global y del 100 % en los casos de uso puros de Domain, cero errores de ESLint. Validación manual en [quickstart.md](./quickstart.md), incluidas las verificaciones técnicas previas V1–V4.
 
@@ -41,8 +41,8 @@ El alcance viene de la spec (historias 1–5, FR-001–FR-027, SC-001–SC-011).
 - Un único método de sincronización **activo** a la vez, aunque puedan estar guardados los dos; "Sincronizar ahora" solo opera con el activo. Añadir otro destino exigiría enmendar la constitución.
 - Ninguna operación sobre un método (conectar, editar, desconectar, olvidar) puede borrar o invalidar los datos de acceso del otro (FR-016, FR-017).
 - Texto visible en español de España y sin jerga técnica en el flujo de Google (FR-021).
-- El token de acceso solo en memoria; nunca en ajustes, documentos sincronizados ni ficheros de copia (FR-018).
-- La renovación del token se intenta al sincronizar, también durante el inicio automático, usando el correo guardado como `login_hint`; solo se conserva el token en memoria. Si Google requiere interacción, se ofrece volver a conectar.
+- El token de acceso de Google solo en memoria y en la columna `sesion_google` de los ajustes; nunca en documentos sincronizados ni ficheros de copia, y se borra al desconectar (FR-018).
+- La ventana de Google solo se abre desde una pulsación de la persona. Al iniciar se reutiliza la sesión guardada si sigue vigente; si no, no se intenta la sincronización de inicio y solo se muestra un mensaje rápido; la sincronización manual renueva con el correo guardado como `login_hint` y comprueba que la cuenta coincide (FR-013).
 - Drive v3 no ofrece, según la documentación consultada, escritura condicional atómica: la protección de FR-009 es una comprobación de versión inmediatamente anterior a escribir (limitación conocida, ver research.md sección 4).
 
 **Scale/Scope**: Un usuario por cuenta y por instalación; sin datos compartidos. Un proveedor nuevo (Google) y la copia manual; otros destinos quedan fuera.

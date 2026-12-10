@@ -15,7 +15,7 @@ Los Observables de `HttpClient` quedan confinados al adaptador; hacia Applicatio
 | Permiso solicitado | `https://www.googleapis.com/auth/drive.appdata` (único) |
 | Script de autorización | `https://accounts.google.com/gsi/client`, insertado dinámicamente solo al conectar o sincronizar con Google |
 | Base de la API | `https://www.googleapis.com/drive/v3` y `https://www.googleapis.com/upload/drive/v3` |
-| Cabecera | `Authorization: Bearer <token en memoria>` en cada petición |
+| Cabecera | `Authorization: Bearer <token vigente>` en cada petición |
 
 Si `GOOGLE_CLIENT_ID` está vacío, `conectar()` falla con `ErrorAutorizacionGoogle` y se muestra como un error de conexión normal.
 
@@ -23,9 +23,11 @@ Si `GOOGLE_CLIENT_ID` está vacío, `conectar()` falla con `ErrorAutorizacionGoo
 
 | Operación | Comportamiento |
 |---|---|
-| `conectar()` | Carga el script si falta, solicita el token (cuenta y permiso), comprueba con `hasGrantedAllScopes` que se concedió `drive.appdata` y lee la cuenta con `GET /about?fields=user(displayName,emailAddress)`. Guarda token y caducidad solo en memoria |
-| `obtenerTokenAcceso()` | Devuelve el token si le queda más de un margen de seguridad; si no, solicita uno nuevo con `prompt: ''` y `login_hint` de la cuenta conectada. Se invoca siempre desde la pulsación de "Sincronizar ahora" (gesto de usuario) |
-| `desconectar()` | Descarta el token en memoria y llama a `google.accounts.oauth2.revoke` como mejor esfuerzo; un fallo de red no impide desconectar |
+| `conectar()` | Carga el script si falta, solicita el token con `prompt: 'select_account'` (cuenta y permiso), comprueba con `hasGrantedAllScopes` que se concedió `drive.appdata` y lee la cuenta con `GET /about?fields=user(displayName,emailAddress)`. Guarda token, caducidad y correo en memoria y en `SesionGoogleRepositoryPort` |
+| `restaurarSesion(correo)` | Al iniciar: deja lista la cuenta conectada y, si hay una sesión guardada de esa cuenta (sin distinguir mayúsculas) con más de 60 s de vigencia, la carga en memoria y devuelve `true`. Si no la hay, descarta la guardada y devuelve `false`. No abre ninguna ventana ni carga el script |
+| `obtenerTokenAcceso()` | Devuelve el token si le queda más de 60 s. Si no, solicita uno nuevo con `prompt: ''` y `login_hint` de la cuenta conectada, comprueba con `GET /about` que es de esa misma cuenta (si no, lo descarta y lanza `ErrorAutorizacionGoogle`) y lo guarda. Solo se invoca desde una pulsación ("Sincronizar ahora" o "Volver a conectar"); la sincronización de inicio no llega a llamarlo sin una sesión vigente |
+| `descartarTokenAcceso()` | Olvida el token en memoria y en SQLite; lo invoca el proveedor de Drive ante un 401 |
+| `desconectar()` | Descarta el token en memoria y en SQLite y llama a `google.accounts.oauth2.revoke` como mejor esfuerzo; un fallo de red no impide desconectar |
 
 Traducción de los resultados de la ventana de Google:
 

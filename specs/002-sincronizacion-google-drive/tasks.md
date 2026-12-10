@@ -1,4 +1,11 @@
----
+---
+
+
+
+
+
+
+
 
 description: "Implementación de la sincronización con cuenta de Google, el puerto neutro de proveedores y la copia manual en fichero"
 ---
@@ -97,7 +104,7 @@ description: "Implementación de la sincronización con cuenta de Google, el pue
 
 ### Implementation for User Story 1
 
-- [ ] T028 [US1] Aplicar el resultado de V1 de T003 a los componentes ya implementados `src/app/infrastructure/google-drive-sync/google-drive.config.ts`, `google-identity.cargador.ts` y `google-identity-autorizacion.ts`; mantener el token y su caducidad solo en memoria y la traducción de errores del contrato. La implementación y sus pruebas con dobles están hechas; esta tarea queda pendiente de la comprobación real de renovación.
+- [X] T028 [US1] *(Sustituida por la fase 11, enmienda 2026-12-10: V1 confirmó que la renovación abre una ventana que el navegador bloquea al iniciar)* Aplicar el resultado de V1 de T003 a los componentes ya implementados `src/app/infrastructure/google-drive-sync/google-drive.config.ts`, `google-identity.cargador.ts` y `google-identity-autorizacion.ts`; mantener el token y su caducidad solo en memoria y la traducción de errores del contrato. La implementación y sus pruebas con dobles están hechas; esta tarea queda pendiente de la comprobación real de renovación.
 - [X] T029 [US1] Aplicar el resultado de V2 de T003 a `src/app/infrastructure/google-drive-sync/proveedor-google-drive-sync.ts`; mantener listado único, lectura y escritura de datos e imágenes, subida reanudable y límites del contrato. La implementación y sus pruebas con dobles están hechas; esta tarea queda pendiente de verificar la subida desde el navegador.
 - [X] T030 [US1] Crear `src/app/application/casos-uso/gestionar-conexion-sincronizacion.use-case.ts` con `conectarGoogle()`, crear `src/app/infrastructure/sincronizacion/proveedor-sincronizacion-seleccionado.ts` y cambiar en `src/app/app.config.ts` el cableado: `ProveedorSincronizacionPort` pasa a `ProveedorSincronizacionSeleccionado` y se registra `GoogleAutorizacionPort` con `GoogleIdentityAutorizacion`. Hace pasar T025 y T026.
 - [X] T031 [US1] **[UI]** Implementar el bloque principal de Google y la reestructura de la pantalla aprobada (estados sin configurar, conectando, conectado, sincronizando, sincronizado y error con reintento, cuenta, última sincronización y aviso de Google), reorganizar `configuracion-sincronizacion.component.*` y conservar GitHub dentro de "Opciones avanzadas", plegado por defecto salvo cuando es el método activo. Textos en español de España sin jerga y feedback contextual con `MensajeFeedbackService`. El bloque Google y el formulario GitHub comparten la pantalla para mantener coherentes las acciones y el estado del método activo. Hace pasar T027.
@@ -313,3 +320,28 @@ Task: T027 pruebas de la pantalla en tests/component/presentation/configuracion-
 - T058–T063 en paralelo entre sí (ficheros distintos); T064 puede empezar en paralelo con ellas y T065–T066 son secuenciales.
 - Orden de implementación: T067 → T068 → T069 → T070 → T071 y T072 (en paralelo tras T069); T073 depende de T066, T069 y T072; T074 depende de T073; T075 depende de todas; T076 depende de T073; T077 es independiente.
 - Estrategia: completar Domain, Application e Infrastructure (T058–T063 y T067–T072, que mantienen la aplicación funcionando sin cambiar la pantalla) y, tras la aprobación de T066, la presentación (T073–T074). **Parar y validar** con el recorrido US5 antes de dar la historia por terminada.
+
+---
+
+## Phase 11: Sesión de Google guardada y ventana bloqueada al iniciar — enmienda 2026-12-10
+
+**Objetivo**: no volver a pedir la cuenta de Google al reabrir la aplicación mientras la autorización siga vigente, y no abrir la ventana de Google sin una pulsación de la persona (FR-006, FR-013, FR-018; historia 3, escenarios 6 y 7; research.md secciones 1 y 9).
+
+### Tests (test-first)
+
+- [X] T078 [P] [US3] Ampliar `tests/unit/infrastructure/google-identity-autorizacion.spec.ts`: `conectar` guarda la sesión `{ correo, tokenAcceso, caducaEn }` en `SesionGoogleRepositoryPort`; `restaurarSesion` reutiliza una sesión vigente de la misma cuenta sin cargar Google ni abrir ventana y descarta la caducada o de otra cuenta; la renovación usa `prompt: ''` y `login_hint`, comprueba la cuenta con `GET /about` y rechaza otra cuenta; `ErrorVentanaBloqueada` se conserva; `descartarTokenAcceso` y `desconectar` borran la sesión guardada.
+- [X] T079 [P] [US3] Crear `tests/unit/infrastructure/sesion-google-repository.sqlite.spec.ts` con SQLite real en memoria: guardar, leer y olvidar la sesión; una sesión ilegible se trata como inexistente; `desconectarGoogle` de `AjustesRepositorySqlite` la borra; `AjustesAplicacion` no la expone.
+- [X] T080 [P] [US3] Ampliar `tests/unit/presentation/sincronizar-al-iniciar.service.spec.ts`: con Google activo y sesión vigente sincroniza sin más; sin sesión vigente no sincroniza, prepara la reconexión, y muestra solo el mensaje rápido (sin acción); con GitHub activo y Google conectado restaura la cuenta de Google sin preparar la reconexión; un `ErrorAutorizacionGoogle` también muestra solo el mensaje rápido.
+- [X] T081 [P] [US3] Sin cambios de comportamiento en `tests/component/presentation/configuracion-sincronizacion.component.spec.ts` ("Volver a conectar" sigue llamando a `conectarGoogle`).
+- [X] T082 [P] [US3] Ampliar `tests/unit/infrastructure/proveedor-google-drive-sync.spec.ts`: un 401 de Drive llama a `descartarTokenAcceso`.
+
+### Implementation
+
+- [X] T083 [US3] Application e Infrastructure: crear `SesionGoogleRepositoryPort` en `src/app/application/ports/sesion-google-repository.port.ts` y `SesionGoogleRepositorySqlite` en `src/app/infrastructure/persistencia-sqlite/sesion-google-repository.sqlite.ts` (columna `sesion_google` en `esquema.ts` y migración en `motor-sqlite.ts`); `desconectarGoogle` borra también `sesion_google`; registrar el puerto en `src/app/app.config.ts`. Hace pasar T079.
+- [X] T084 [US3] Cambiar `GoogleAutorizacionPort` y `GoogleIdentityAutorizacion` según `contracts/google-drive-sync.md` (`restaurarSesion`, `descartarTokenAcceso`, comprobación de cuenta al renovar) y llamar a `descartarTokenAcceso` ante un 401 en `ProveedorGoogleDriveSync`. Hace pasar T078 y T082.
+- [X] T085 [US3] Presentation: `SincronizarAlIniciarService` usa `restaurarSesion`; con Google activo y sin sesión vigente no sincroniza y muestra solo el mensaje rápido con `mostrarError`, igual que ante un `ErrorAutorizacionGoogle`. Hace pasar T080.
+
+### Validación
+
+- [X] T086 [US3] Comprobar `npx ng test --watch=false`, `npm run lint` y `npm run build`; `grep` confirma que `sesion_google` no se usa en la exportación ni en la copia manual (FR-018).
+- [ ] T087 [US3] Validación manual con una cuenta de Google real (propietario): sincronizar, cerrar y reabrir antes de una hora → sincroniza sin ventana; reabrir pasada una hora → no se abre ninguna ventana, aparece el aviso y "Volver a conectar" renueva sin elegir cuenta.

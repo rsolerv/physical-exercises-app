@@ -6,6 +6,10 @@ import { GoogleAutorizacionPort } from '../../../src/app/application/ports/googl
 import { SincronizarUseCase } from '../../../src/app/application/casos-uso/sincronizar.use-case';
 import { MensajeFeedbackService } from '../../../src/app/presentation/compartido/ui/mensaje-feedback.service';
 import { SincronizarAlIniciarService } from '../../../src/app/presentation/sincronizacion/sincronizar-al-iniciar.service';
+import { ErrorAutorizacionGoogle } from '../../../src/app/domain/errores/errores-dominio';
+
+const MENSAJE_RECONEXION =
+  'La conexión con Google necesita que vuelvas a conectar tu cuenta. Ve a Sincronización para continuar.';
 
 describe('SincronizarAlIniciarService', () => {
   let obtenerAjustes: ReturnType<typeof vi.fn>;
@@ -13,15 +17,23 @@ describe('SincronizarAlIniciarService', () => {
   let navegar: ReturnType<typeof vi.fn>;
   let mostrarExito: ReturnType<typeof vi.fn>;
   let mostrarError: ReturnType<typeof vi.fn>;
-  let restaurarCuentaConectada: ReturnType<typeof vi.fn>;
+  let restaurarSesion: ReturnType<typeof vi.fn>;
 
-  function configurar(metodoSincronizacion: 'github' | 'google' | null) {
+  function configurar(
+    metodoSincronizacion: 'github' | 'google' | null,
+    opciones: { cuentaGoogle?: string | null; sesionVigente?: boolean } = {},
+  ) {
     obtenerAjustes = vi.fn().mockResolvedValue({
       metodoSincronizacion,
-      cuentaGoogle: metodoSincronizacion === 'google' ? 'raquel@example.com' : null,
+      cuentaGoogle:
+        opciones.cuentaGoogle !== undefined
+          ? opciones.cuentaGoogle
+          : metodoSincronizacion === 'google'
+            ? 'raquel@example.com'
+            : null,
     });
     sincronizar = vi.fn();
-    restaurarCuentaConectada = vi.fn();
+    restaurarSesion = vi.fn().mockResolvedValue(opciones.sesionVigente ?? true);
     navegar = vi.fn().mockResolvedValue(true);
     mostrarExito = vi.fn();
     mostrarError = vi.fn();
@@ -29,7 +41,7 @@ describe('SincronizarAlIniciarService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AjustesRepositoryPort, useValue: { obtener: obtenerAjustes } },
-        { provide: GoogleAutorizacionPort, useValue: { restaurarCuentaConectada } },
+        { provide: GoogleAutorizacionPort, useValue: { restaurarSesion } },
         { provide: SincronizarUseCase, useValue: { sincronizar } },
         { provide: Router, useValue: { navigateByUrl: navegar } },
         { provide: MensajeFeedbackService, useValue: { mostrarExito, mostrarError } },
@@ -47,6 +59,7 @@ describe('SincronizarAlIniciarService', () => {
     expect(sincronizar).not.toHaveBeenCalled();
     expect(mostrarExito).not.toHaveBeenCalled();
     expect(mostrarError).not.toHaveBeenCalled();
+    expect(restaurarSesion).not.toHaveBeenCalled();
   });
 
   it.each(['github', 'google'] as const)('sincroniza al iniciar con el método %s activo', async (metodo) => {
@@ -59,10 +72,48 @@ describe('SincronizarAlIniciarService', () => {
     expect(mostrarExito).toHaveBeenCalledWith('Sincronización automática completada.');
     expect(mostrarError).not.toHaveBeenCalled();
     if (metodo === 'google') {
-      expect(restaurarCuentaConectada).toHaveBeenCalledWith('raquel@example.com');
+      expect(restaurarSesion).toHaveBeenCalledWith('raquel@example.com');
     } else {
-      expect(restaurarCuentaConectada).not.toHaveBeenCalled();
+      expect(restaurarSesion).not.toHaveBeenCalled();
     }
+  });
+
+  it('con Google activo y sin sesión vigente no abre la ventana de Google solo con el mensaje rápido', async () => {
+    configurar('google', { sesionVigente: false });
+
+    await TestBed.inject(SincronizarAlIniciarService).ejecutar();
+
+    expect(sincronizar).not.toHaveBeenCalled();
+    expect(mostrarError).toHaveBeenCalledWith(MENSAJE_RECONEXION);
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('sin método activo restaura la cuenta de Google conectada pero no sincroniza ni avisa', async () => {
+    configurar(null, { cuentaGoogle: 'raquel@example.com', sesionVigente: false });
+
+    await TestBed.inject(SincronizarAlIniciarService).ejecutar();
+
+    expect(restaurarSesion).toHaveBeenCalledWith('raquel@example.com');
+    expect(sincronizar).not.toHaveBeenCalled();
+  });
+
+  it('con GitHub activo restaura la cuenta de Google conectada sin molestar ni preparar la reconexión', async () => {
+    configurar('github', { cuentaGoogle: 'raquel@example.com', sesionVigente: false });
+    sincronizar.mockResolvedValue({ tipo: 'completada', accion: 'nada' });
+
+    await TestBed.inject(SincronizarAlIniciarService).ejecutar();
+
+    expect(restaurarSesion).toHaveBeenCalledWith('raquel@example.com');
+    expect(sincronizar).toHaveBeenCalledOnce();
+  });
+
+  it('si Google rechaza la sesión guardada al sincronizar, ofrece volver a conectar', async () => {
+    configurar('google');
+    sincronizar.mockRejectedValue(new ErrorAutorizacionGoogle());
+
+    await TestBed.inject(SincronizarAlIniciarService).ejecutar();
+
+    expect(mostrarError).toHaveBeenCalledWith(MENSAJE_RECONEXION);
   });
 
   it('no muestra ni resuelve conflictos durante la sincronización de inicio', async () => {

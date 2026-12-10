@@ -194,7 +194,10 @@ describe('AjustesRepositorySqlite', () => {
       { destino: 'github:owner/datos', ultima_version: 'sha-existente', cambios_locales_pendientes: 1 },
     ]);
     expect(await motor.ejecutar<{ name: string }>('PRAGMA table_info(ajustes_aplicacion)')).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: 'ultimo_sha_sincronizado' })]),
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'ultimo_sha_sincronizado' }),
+        expect.objectContaining({ name: 'sesion_google' }),
+      ]),
     );
     await motor.cerrar();
   });

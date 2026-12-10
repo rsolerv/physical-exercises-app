@@ -25,7 +25,7 @@ export class MotorSqlite {
       this.db.exec('ALTER TABLE ajustes_aplicacion ADD COLUMN ultima_sincronizacion_correcta TEXT');
     }
 
-    for (const columna of ['metodo_sincronizacion', 'cuenta_google', 'destino_ultima_sincronizacion']) {
+    for (const columna of ['metodo_sincronizacion', 'cuenta_google', 'destino_ultima_sincronizacion', 'sesion_google']) {
       if (!columnasAjustes.some((existente) => existente.name === columna)) {
         this.db.exec(`ALTER TABLE ajustes_aplicacion ADD COLUMN ${columna} TEXT`);
       }

@@ -85,7 +85,7 @@ export class AjustesRepositorySqlite implements AjustesRepositoryPort {
 
   async desconectarGoogle(): Promise<void> {
     await this.conexion.ejecutarSinResultado(
-      "UPDATE ajustes_aplicacion SET cuenta_google = NULL, " +
+      "UPDATE ajustes_aplicacion SET cuenta_google = NULL, sesion_google = NULL, " +
         "metodo_sincronizacion = CASE WHEN metodo_sincronizacion = 'google' THEN NULL ELSE metodo_sincronizacion END WHERE id = 1",
     );
   }

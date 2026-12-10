@@ -276,6 +276,9 @@ export class ProveedorGoogleDriveSync extends ProveedorSincronizacionPort {
         }),
       );
     } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) {
+        await this.autorizacion.descartarTokenAcceso();
+      }
       throw this.traducirError(error);
     }
   }

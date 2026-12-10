@@ -6,6 +6,9 @@ import { SincronizarUseCase } from '../../application/casos-uso/sincronizar.use-
 import { MensajeFeedbackService } from '../compartido/ui/mensaje-feedback.service';
 import { ErrorAutorizacionGoogle } from '../../domain/errores/errores-dominio';
 
+const MENSAJE_RECONEXION_GOOGLE =
+  'La conexión con Google necesita que vuelvas a conectar tu cuenta. Ve a Sincronización para continuar.';
+
 @Injectable({ providedIn: 'root' })
 export class SincronizarAlIniciarService {
   private readonly ajustesRepository = inject(AjustesRepositoryPort);
@@ -25,9 +28,14 @@ export class SincronizarAlIniciarService {
 
     try {
       const ajustes = await this.ajustesRepository.obtener();
+      const sesionGoogleVigente = ajustes.cuentaGoogle
+        ? await this.googleAutorizacion.restaurarSesion(ajustes.cuentaGoogle)
+        : false;
       if (ajustes.metodoSincronizacion === null) return;
-      if (ajustes.metodoSincronizacion === 'google' && ajustes.cuentaGoogle) {
-        this.googleAutorizacion.restaurarCuentaConectada(ajustes.cuentaGoogle);
+      // Sin una pulsación de la persona, el navegador bloquearía la ventana de Google (FR-013).
+      if (ajustes.metodoSincronizacion === 'google' && !sesionGoogleVigente) {
+        this.mensajeFeedback.mostrarError(MENSAJE_RECONEXION_GOOGLE);
+        return;
       }
 
       const resultado = await this.sincronizar.sincronizar();
@@ -39,7 +47,7 @@ export class SincronizarAlIniciarService {
     } catch (error) {
       const mensaje =
         error instanceof ErrorAutorizacionGoogle
-          ? 'La conexión con Google necesita que vuelvas a conectar tu cuenta. Ve a Sincronización para continuar.'
+          ? MENSAJE_RECONEXION_GOOGLE
           : error instanceof Error
             ? error.message
             : 'No se ha podido sincronizar al iniciar la aplicación.';

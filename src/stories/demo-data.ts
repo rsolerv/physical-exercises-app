@@ -1,6 +1,7 @@
 import type { Provider } from '@angular/core';
 import { signal } from '@angular/core';
 import { AjustesRepositoryPort } from '../app/application/ports/ajustes-repository.port';
+import { GoogleAutorizacionPort } from '../app/application/ports/google-autorizacion.port';
 import type { AjustesAplicacion } from '../app/application/ports/ajustes-repository.port';
 import { CategoriaRepositoryPort } from '../app/application/ports/categoria-repository.port';
 import { EjercicioRepositoryPort } from '../app/application/ports/ejercicio-repository.port';
@@ -209,6 +210,16 @@ export const DEMO_PROVIDERS: Provider[] = [
       estaCatalogoPredefinidoCargado: async () => true,
       marcarCatalogoPredefinidoCargado: async () => undefined,
     },
+  },
+  {
+    provide: GoogleAutorizacionPort,
+    useValue: {
+      conectar: async () => ({ correo: 'raquel@example.com', nombre: 'Raquel' }),
+      restaurarSesion: async () => true,
+      obtenerTokenAcceso: async () => 'token-demo',
+      descartarTokenAcceso: async () => undefined,
+      desconectar: async () => undefined,
+    } satisfies GoogleAutorizacionPort,
   },
   { provide: BuscarEjerciciosUseCase, useValue: {
     buscarPaginado: async (texto: string, categoriaIds: string[], pagina = 0, tamanoPagina = 50) =>

@@ -47,16 +47,18 @@ describe('ProveedorGoogleDriveSync', () => {
   let proveedor: ProveedorGoogleDriveSync;
   let http: HttpTestingController;
   let obtenerTokenAcceso: ReturnType<typeof vi.fn>;
+  let descartarTokenAcceso: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     obtenerTokenAcceso = vi.fn().mockResolvedValue('token-de-prueba');
+    descartarTokenAcceso = vi.fn().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
         ProveedorGoogleDriveSync,
-        { provide: GoogleAutorizacionPort, useValue: { obtenerTokenAcceso } },
+        { provide: GoogleAutorizacionPort, useValue: { obtenerTokenAcceso, descartarTokenAcceso } },
       ],
     });
     proveedor = TestBed.inject(ProveedorGoogleDriveSync);
@@ -379,5 +381,10 @@ describe('ProveedorGoogleDriveSync', () => {
     }
 
     await expect(lectura).rejects.toBeInstanceOf(esperado);
+    if (estado === 401) {
+      expect(descartarTokenAcceso).toHaveBeenCalledOnce();
+    } else {
+      expect(descartarTokenAcceso).not.toHaveBeenCalled();
+    }
   });
 });
