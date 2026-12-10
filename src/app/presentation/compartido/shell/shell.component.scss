@@ -116,6 +116,53 @@
   display: none;
 }
 
+.shell__bloqueo-sincronizacion {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: $espaciado-2;
+  background: color-mix(in srgb, var(--color-superficie) 72%, transparent);
+  cursor: progress;
+  // Retrasa la aparición para no parpadear cuando la comprobación inicial termina enseguida;
+  // la interfaz queda inerte desde el primer instante.
+  animation: shell-aparecer 200ms ease-out 300ms both;
+}
+
+.shell__bloqueo-sincronizacion-panel {
+  display: flex;
+  align-items: center;
+  gap: $espaciado-2;
+  padding: $espaciado-2 $espaciado-3;
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  border: 1px solid var(--color-borde);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.shell__bloqueo-sincronizacion-panel p {
+  margin: 0;
+  font: var(--tipo-seccion);
+}
+
+@keyframes shell-aparecer {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell__bloqueo-sincronizacion {
+    animation-duration: 1ms;
+  }
+}
+
 .shell__nuevo-ejercicio {
   z-index: 4;
 }

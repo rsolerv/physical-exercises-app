@@ -2,6 +2,7 @@
 
 
 
+
 **Capa**: Infrastructure · **Implementa**: `GoogleAutorizacionPort` (`GoogleIdentityAutorizacion`) y `ProveedorSincronizacionPort` (`ProveedorGoogleDriveSync`) · **Decisiones**: [research.md](../research.md), secciones 1 a 5, 9 y 10
 
 Los Observables de `HttpClient` quedan confinados al adaptador; hacia Application se exponen `Promise`, como en el adaptador de GitHub. Este contrato describe lo que el adaptador hace con servicios externos; la spec describe lo que ve la persona.
@@ -42,7 +43,7 @@ El script de Google se envuelve en una función propia y reemplazable (acceso a 
 | Ruta lógica | Nombre en Drive | Contenido |
 |---|---|---|
 | `datos.json` | `datos.json` | `ExportacionJSON` |
-| `imagenes/<id>.json` | `imagenes__<id>.json` | `ImagenArchivoJSON` |
+| `imagenes/<id>.json` | `imagenes__<id>.json` | `ImagenArchivoJSON`; `appProperties.sha256` guarda el SHA-256 del documento subido |
 
 Todos los ficheros llevan `parents: ["appDataFolder"]` al crearse y `mimeType: application/json`.
 
@@ -50,10 +51,12 @@ Todos los ficheros llevan `parents: ["appDataFolder"]` al crearse y `mimeType: a
 
 | Operación del puerto | Peticiones |
 |---|---|
-| Listado (una vez por sincronización) | `GET /files?spaces=appDataFolder&orderBy=createdTime&pageSize=1000&fields=files(id,name,size,version)`; con `nextPageToken` si hay más de una página |
-| `leerRemoto()` | Listado; si no hay `datos.json` → `{ existe: false }`; si existe, `GET /files/{id}?alt=media` y se devuelve `version` del listado |
+| Listado (una vez por sincronización) | `GET /files?spaces=appDataFolder&orderBy=createdTime&pageSize=1000&fields=files(id,name,headRevisionId,appProperties,createdTime),nextPageToken`; con `nextPageToken` si hay más de una página |
+| `leerRemoto()` | Listado; si no hay `datos.json` → `{ existe: false }`; si existe, `GET /files/{id}?alt=media` y se devuelve como `version` el `headRevisionId` del listado |
 | `leerImagen(ruta)` | Listado; `GET /files/{id}?alt=media` del nombre traducido |
-| `escribirRemoto(...)` | 1) Para cada imagen que no exista en el listado o con tamaño distinto: subida reanudable (creación o actualización). 2) `GET /files/{id}?fields=version` de `datos.json` y comparación con `versionEsperada`; si no coincide, `ErrorConflictoRemoto`. 3) Subida reanudable de `datos.json` pidiendo `fields=version` en la respuesta, que se devuelve como `versionNueva` |
+| `escribirRemoto(...)` | 1) Para cada imagen que no exista en el listado o cuyo `appProperties.sha256` difiera del SHA-256 del documento local: subida reanudable (creación o actualización) con `appProperties: { sha256 }` en los metadatos. 2) `GET /files/{id}?fields=headRevisionId` de `datos.json` y comparación con `versionEsperada`; si no coincide, `ErrorConflictoRemoto`. 3) Subida reanudable de `datos.json` pidiendo `fields=headRevisionId` en la respuesta, que se devuelve como `versionNueva`. 4) `DELETE /files/{id}` de cada `imagenes__*.json` no referenciada o duplicada (mejor esfuerzo; los errores se ignoran) |
+
+La "versión" es la revisión de contenido (`headRevisionId`), no el campo `version` de Drive, que también aumenta con cambios internos que la persona no ha hecho.
 
 La subida reanudable usa `POST` con `uploadType=resumable` para abrir la sesión tanto al crear como al actualizar; al actualizar incluye `X-HTTP-Method-Override: PATCH` para evitar que el preflight CORS del navegador bloquee el método `PATCH`. La URL de la cabecera `Location` recibe el contenido mediante `PUT`. Si `versionEsperada` es nula y ya existe `datos.json` (otro dispositivo lo creó entre medias), se lanza `ErrorConflictoRemoto`.
 

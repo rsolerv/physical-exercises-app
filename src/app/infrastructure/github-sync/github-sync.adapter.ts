@@ -15,9 +15,20 @@ import {
   type LecturaRemota,
 } from '../../application/ports/github-sync.port';
 import { API_BASE_GITHUB, aBase64, cabecerasGitHub, leerContenidoGitHub } from './github-contenido.util';
+import { calcularShaBlobGit } from '../sincronizacion/hash-contenido';
+
+const CARPETA_IMAGENES = 'imagenes';
+/** La API de contenidos devuelve como máximo 1000 entradas al listar una carpeta. */
+const MAXIMO_ENTRADAS_LISTADO = 1000;
 
 interface ContenidoGitHub {
   sha: string;
+}
+
+interface EntradaCarpetaGitHub {
+  name: string;
+  sha: string;
+  type: string;
 }
 
 interface RespuestaEscrituraGitHub {
@@ -64,12 +75,21 @@ export class GithubSyncAdapter implements GitHubSyncPort {
     imagenes: ImagenArchivoJSON[],
     shaEsperado: string | null
   ): Promise<{ shaNuevo: string }> {
+    const imagenesRemotas = await this.listarImagenesRemotas(credenciales);
     for (const imagen of imagenes) {
-      const ruta = `imagenes/${imagen.id}.json`;
-      const shaImagen = await this.obtenerShaRemoto(credenciales, ruta);
-      await this.subirArchivo(credenciales, ruta, JSON.stringify(imagen), shaImagen);
+      const nombre = `${imagen.id}.json`;
+      const ruta = `${CARPETA_IMAGENES}/${nombre}`;
+      const contenido = JSON.stringify(imagen);
+      const shaRemoto = imagenesRemotas.has(nombre)
+        ? imagenesRemotas.get(nombre) ?? null
+        : imagenesRemotas.size >= MAXIMO_ENTRADAS_LISTADO
+          ? await this.obtenerShaRemoto(credenciales, ruta)
+          : null;
+      if (shaRemoto === (await calcularShaBlobGit(contenido))) continue;
+      await this.subirArchivo(credenciales, ruta, contenido, shaRemoto);
     }
     const resultado = await this.subirArchivo(credenciales, 'datos.json', JSON.stringify(datos), shaEsperado);
+    await this.borrarImagenesHuerfanas(credenciales, imagenesRemotas, imagenes);
     return { shaNuevo: resultado.sha };
   }
 
@@ -88,6 +108,53 @@ export class GithubSyncAdapter implements GitHubSyncPort {
 
   private async leerContenidoRemoto(credenciales: CredencialesGitHub, ruta: string): Promise<{ texto: string; sha: string }> {
     return leerContenidoGitHub(this.http, credenciales.repositorio, ruta, credenciales.tokenPAT);
+  }
+
+  /** SHA de cada documento de `imagenes/` por nombre de fichero; vacío si la carpeta no existe. */
+  private async listarImagenesRemotas(credenciales: CredencialesGitHub): Promise<Map<string, string>> {
+    try {
+      const entradas = await firstValueFrom(
+        this.http.get<EntradaCarpetaGitHub[]>(this.urlContenido(credenciales, CARPETA_IMAGENES), {
+          headers: this.cabeceras(credenciales),
+        })
+      );
+      return new Map(
+        entradas.filter((entrada) => entrada.type === 'file').map((entrada) => [entrada.name, entrada.sha])
+      );
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 404) {
+        return new Map();
+      }
+      throw this.traducirError(error);
+    }
+  }
+
+  /**
+   * Borra los documentos de `imagenes/` que ya no referencia `datos.json`.
+   * Se hace después de escribir `datos.json` y como mejor esfuerzo: la
+   * sincronización ya está completa y lo que no se pueda borrar ahora se
+   * reintenta en la próxima subida.
+   */
+  private async borrarImagenesHuerfanas(
+    credenciales: CredencialesGitHub,
+    imagenesRemotas: Map<string, string>,
+    imagenes: ImagenArchivoJSON[]
+  ): Promise<void> {
+    const nombresVigentes = new Set(imagenes.map((imagen) => `${imagen.id}.json`));
+    for (const [nombre, sha] of imagenesRemotas) {
+      if (nombresVigentes.has(nombre) || !nombre.endsWith('.json')) continue;
+      const ruta = `${CARPETA_IMAGENES}/${nombre}`;
+      try {
+        await firstValueFrom(
+          this.http.delete(this.urlContenido(credenciales, ruta), {
+            headers: this.cabeceras(credenciales),
+            body: { message: `Eliminar ${ruta}`, sha },
+          })
+        );
+      } catch {
+        // Mejor esfuerzo: ver la documentación del método.
+      }
+    }
   }
 
   private async obtenerShaRemoto(credenciales: CredencialesGitHub, ruta: string): Promise<string | null> {

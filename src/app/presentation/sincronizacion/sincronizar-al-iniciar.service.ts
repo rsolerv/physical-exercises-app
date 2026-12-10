@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AjustesRepositoryPort } from '../../application/ports/ajustes-repository.port';
 import { SincronizarUseCase } from '../../application/casos-uso/sincronizar.use-case';
@@ -12,10 +12,14 @@ export class SincronizarAlIniciarService {
   private readonly mensajeFeedback = inject(MensajeFeedbackService);
   private readonly router = inject(Router);
   private iniciado = false;
+  private readonly enCursoInterno = signal(false);
+  /** Verdadero mientras dura la sincronización inicial; la interfaz no admite interacción hasta que termina. */
+  readonly enCurso = this.enCursoInterno.asReadonly();
 
   async ejecutar(): Promise<void> {
     if (this.iniciado) return;
     this.iniciado = true;
+    this.enCursoInterno.set(true);
 
     try {
       const ajustes = await this.ajustesRepository.obtener();
@@ -35,6 +39,8 @@ export class SincronizarAlIniciarService {
             ? error.message
             : 'No se ha podido sincronizar al iniciar la aplicación.';
       this.mensajeFeedback.mostrarError(mensaje);
+    } finally {
+      this.enCursoInterno.set(false);
     }
   }
 }

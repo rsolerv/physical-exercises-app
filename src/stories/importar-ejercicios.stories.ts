@@ -11,6 +11,8 @@ import { RepositorioComunPort } from '../app/application/ports/repositorio-comun
 import { CategoriaRepositoryPort } from '../app/application/ports/categoria-repository.port';
 import { EjercicioRepositoryPort } from '../app/application/ports/ejercicio-repository.port';
 import { AjustesRepositoryPort } from '../app/application/ports/ajustes-repository.port';
+import { TransaccionPort } from '../app/application/ports/transaccion.port';
+import { TRANSACCION_DEMO } from './demo-data';
 import type { Categoria } from '../app/domain/categoria/categoria.entity';
 import { ProtoImportarEjerciciosComponent } from './prototipos/importar-ejercicios/proto-importar-ejercicios.component';
 import { ProtoFichaEjercicioComunComponent } from './prototipos/importar-ejercicios/proto-ficha-ejercicio-comun.component';
@@ -189,6 +191,7 @@ function pantalla(clave: ClaveHistoriaImportar, nombre: string, descripcion: str
           { provide: CategoriaRepositoryPort, useValue: crearCategoriaRepositoryDemo(definicion.categoriasPropias ?? []) },
           { provide: EjercicioRepositoryPort, useValue: crearEjercicioRepositoryDemo() },
           { provide: AjustesRepositoryPort, useValue: crearAjustesRepositoryDemo() },
+          { provide: TransaccionPort, useValue: TRANSACCION_DEMO },
           provideAppInitializer(() => inject(Router).navigateByUrl('/ejercicios/importar')),
         ],
       }),
@@ -312,6 +315,7 @@ function fichaRemota(
           { provide: CategoriaRepositoryPort, useValue: crearCategoriaRepositoryDemo(CATEGORIAS_PROPIAS_COMPLETAS_DEMO) },
           { provide: EjercicioRepositoryPort, useValue: crearEjercicioRepositoryDemo() },
           { provide: AjustesRepositoryPort, useValue: crearAjustesRepositoryDemo() },
+          { provide: TransaccionPort, useValue: TRANSACCION_DEMO },
           provideAppInitializer(() => inject(Router).navigateByUrl(`/ejercicios/importar/${id}`)),
         ],
       }),

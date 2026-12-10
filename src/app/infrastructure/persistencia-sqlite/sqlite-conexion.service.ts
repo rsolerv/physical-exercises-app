@@ -77,6 +77,7 @@ export class SqliteConexionService {
   private motorEnMemoria: MotorSqlite | null = null;
   private opfsDisponible = false;
   private inicializacionEnCurso: Promise<{ opfsDisponible: boolean }> | null = null;
+  private transaccionAbierta = false;
 
   async inicializar(opciones: OpcionesInicializacionSqlite = {}): Promise<{ opfsDisponible: boolean }> {
     if (this.cliente || this.motorEnMemoria) {
@@ -122,6 +123,30 @@ export class SqliteConexionService {
     if (this.cliente) return this.cliente.ejecutarSinResultado(sql, parametros);
     if (this.motorEnMemoria) return this.motorEnMemoria.ejecutarSinResultado(sql, parametros);
     throw new Error('SqliteConexionService no inicializado: llama a inicializar() antes de usarlo');
+  }
+
+  /**
+   * Ejecuta `operacion` dentro de una transacción: confirma si termina bien y
+   * deshace todo si lanza un error. Hay una única conexión, así que una
+   * transacción solicitada mientras otra está abierta se integra en ella.
+   */
+  async transaccion<T>(operacion: () => Promise<T>): Promise<T> {
+    if (this.transaccionAbierta) return operacion();
+    this.transaccionAbierta = true;
+    try {
+      await this.ejecutarSinResultado('BEGIN IMMEDIATE');
+      let resultado: T;
+      try {
+        resultado = await operacion();
+      } catch (error) {
+        await this.ejecutarSinResultado('ROLLBACK').catch(() => undefined);
+        throw error;
+      }
+      await this.ejecutarSinResultado('COMMIT');
+      return resultado;
+    } finally {
+      this.transaccionAbierta = false;
+    }
   }
 
   /** Libera los recursos (termina el Worker o cierra la base de datos en memoria). */

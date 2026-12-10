@@ -3,6 +3,7 @@
 
 
 
+
 **Capa que lo define**: Application (puerto) · **Capa que lo implementa**: Infrastructure (adaptador SQLite WASM)
 
 Puerto de soporte técnico (no es una entidad de negocio del spec) para los ajustes descritos en `data-model.md` → "Ajustes de aplicación".
@@ -40,4 +41,4 @@ interface AjustesRepositoryPort {
 
 **Uso esperado en el arranque de la aplicación** (FR-001): el caso de uso de arranque comprueba `estaCatalogoPredefinidoCargado()`; si es `false`, inserta el catálogo de ejercicios y sus categorías predefinidas (datos semilla en `src/assets/catalogo-predefinido/`) y después llama a `marcarCatalogoPredefinidoCargado()`, de modo que en arranques posteriores no se repite la inserción ni se sobrescriben ediciones del usuario sobre esos ejercicios. La siembra del catálogo NO marca `cambiosLocalesPendientes`, para que un dispositivo nuevo no se considere "con cambios locales" en su primera sincronización.
 
-**Uso esperado en los casos de uso de escritura**: todo caso de uso de Application que cree, modifique o borre datos de usuario (ejercicios, categorías, planificaciones, progreso) DEBE llamar a `marcarCambiosLocalesPendientes(true)` tras guardar con éxito.
+**Uso esperado en los casos de uso de escritura**: todo caso de uso de Application que cree, modifique o borre datos de usuario (ejercicios, categorías, planificaciones, progreso) DEBE llamar a `marcarCambiosLocalesPendientes()` dentro de la misma transacción (`TransaccionPort.ejecutar`) en la que guarda esos datos, de modo que ambos se confirmen o se deshagan juntos (ver [research.md, sección 32](../research.md)).

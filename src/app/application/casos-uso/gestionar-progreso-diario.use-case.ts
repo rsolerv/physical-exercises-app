@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ProgresoDiarioRepositoryPort } from '../ports/progreso-diario-repository.port';
 import { AjustesRepositoryPort } from '../ports/ajustes-repository.port';
+import { TransaccionPort } from '../ports/transaccion.port';
 import { ConsultarPlanificacionUseCase } from './consultar-planificacion.use-case';
 import { calcularPorcentajeDia } from '../../domain/progreso-diario/calcular-porcentaje-dia';
 import type { ResultadoPorcentajeDia } from '../../domain/progreso-diario/calcular-porcentaje-dia';
@@ -23,6 +24,7 @@ export class GestionarProgresoDiarioUseCase {
   private readonly progresoDiarioRepository = inject(ProgresoDiarioRepositoryPort);
   private readonly consultarPlanificacion = inject(ConsultarPlanificacionUseCase);
   private readonly ajustesRepository = inject(AjustesRepositoryPort);
+  private readonly transaccion = inject(TransaccionPort);
 
   async marcar(fecha: Date, ejercicioId: string, realizado: boolean): Promise<CambioProgreso> {
     const registros = await this.progresoDiarioRepository.obtenerPorFecha(fecha);
@@ -31,14 +33,19 @@ export class GestionarProgresoDiarioUseCase {
       ejercicioId,
       realizadoAnterior: registros.some((registro) => registro.ejercicioId === ejercicioId && registro.realizado),
     };
-    await this.progresoDiarioRepository.marcar(fecha, ejercicioId, realizado);
-    await this.ajustesRepository.marcarCambiosLocalesPendientes();
+    await this.guardarConCambiosPendientes(fecha, ejercicioId, realizado);
     return cambio;
   }
 
   async restaurarCambio(cambio: CambioProgreso): Promise<void> {
-    await this.progresoDiarioRepository.marcar(cambio.fecha, cambio.ejercicioId, cambio.realizadoAnterior);
-    await this.ajustesRepository.marcarCambiosLocalesPendientes();
+    await this.guardarConCambiosPendientes(cambio.fecha, cambio.ejercicioId, cambio.realizadoAnterior);
+  }
+
+  private guardarConCambiosPendientes(fecha: Date, ejercicioId: string, realizado: boolean): Promise<void> {
+    return this.transaccion.ejecutar(async () => {
+      await this.progresoDiarioRepository.marcar(fecha, ejercicioId, realizado);
+      await this.ajustesRepository.marcarCambiosLocalesPendientes();
+    });
   }
 
   async obtenerProgresoDeFecha(fecha: Date): Promise<ResultadoPorcentajeDia> {

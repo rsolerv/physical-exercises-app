@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ShellComponent } from '../../../src/app/presentation/compartido/shell/shell.component';
@@ -44,7 +44,7 @@ describe('Integración de rutas de biblioteca (US1)', () => {
         { provide: GestionarCategoriaUseCase, useValue: { crear: vi.fn(), actualizar: vi.fn(), eliminar: vi.fn() } },
         { provide: SubirEjercicioComunUseCase, useValue: { puedeOfrecerSubida: vi.fn().mockResolvedValue(false) } },
         { provide: MensajeFeedbackService, useValue: { mostrarExito: vi.fn(), mostrarError: vi.fn() } },
-        { provide: SincronizarAlIniciarService, useValue: { ejecutar: vi.fn().mockResolvedValue(undefined) } },
+        { provide: SincronizarAlIniciarService, useValue: { ejecutar: vi.fn().mockResolvedValue(undefined), enCurso: signal(false) } },
       ],
     });
   }

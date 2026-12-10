@@ -3,9 +3,11 @@ import { RepositorioComunPort, type CategoriaComun, type EjercicioComunArchivo }
 import { CategoriaRepositoryPort } from '../ports/categoria-repository.port';
 import { EjercicioRepositoryPort } from '../ports/ejercicio-repository.port';
 import { AjustesRepositoryPort } from '../ports/ajustes-repository.port';
+import { TransaccionPort } from '../ports/transaccion.port';
 import { aDatosNuevoEjercicio } from '../../domain/ejercicio/convertir-ejercicio-comun';
 import { ErrorValidacion } from '../../domain/errores/errores-dominio';
 import type { ImagenArchivoJSON } from '../ports/github-sync.port';
+import type { DatosNuevoEjercicio } from '../../domain/ejercicio/ejercicio.entity';
 
 export interface ResultadoImportacionEjerciciosComunes {
   creados: number;
@@ -31,6 +33,7 @@ export class ImportarEjerciciosComunesUseCase {
   private readonly categoriaRepository = inject(CategoriaRepositoryPort);
   private readonly ejercicioRepository = inject(EjercicioRepositoryPort);
   private readonly ajustesRepository = inject(AjustesRepositoryPort);
+  private readonly transaccion = inject(TransaccionPort);
 
   /** Categorías comunes referenciadas por la selección que no coinciden por nombre con ninguna categoría propia (FR-009). */
   async obtenerCategoriasPendientes(seleccionados: EjercicioComunArchivo[]): Promise<CategoriaComun[]> {
@@ -75,7 +78,7 @@ export class ImportarEjerciciosComunesUseCase {
 
     // Primero se resuelven categorías e imágenes de todos los seleccionados, sin crear nada todavía,
     // para no dejar una importación a medias si algo falla a mitad (FR-023).
-    const datosParaCrear = [];
+    const datosParaCrear: DatosNuevoEjercicio[] = [];
     let imagenesOmitidas = 0;
     for (const ejercicioComun of seleccionados) {
       const categoriaIds = [...new Set(ejercicioComun.categoriaIds.map(resolverCategoriaId))];
@@ -97,10 +100,12 @@ export class ImportarEjerciciosComunesUseCase {
       datosParaCrear.push(aDatosNuevoEjercicio(ejercicioComun, categoriaIds, imagenesArchivo));
     }
 
-    for (const datos of datosParaCrear) {
-      await this.ejercicioRepository.crear(datos);
-    }
-    await this.ajustesRepository.marcarCambiosLocalesPendientes();
+    await this.transaccion.ejecutar(async () => {
+      for (const datos of datosParaCrear) {
+        await this.ejercicioRepository.crear(datos);
+      }
+      await this.ajustesRepository.marcarCambiosLocalesPendientes();
+    });
 
     return { creados: datosParaCrear.length, imagenesOmitidas };
   }

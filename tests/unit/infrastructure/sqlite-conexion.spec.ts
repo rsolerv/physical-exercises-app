@@ -249,6 +249,41 @@ describe('SqliteConexionService', () => {
     await expect(servicio.ejecutar('SELECT 1')).rejects.toThrow('no inicializado');
   });
 
+  it('transaccion() confirma todas las escrituras si la operación termina bien', async () => {
+    const servicio = new SqliteConexionService();
+    await servicio.inicializar({ fabricaWorker: crearWorkerDeMemoriaParaPruebas });
+
+    await servicio.transaccion(async () => {
+      await servicio.ejecutarSinResultado("INSERT INTO categoria (id, nombre) VALUES ('c1', 'Fuerza')");
+      await servicio.ejecutarSinResultado("INSERT INTO categoria (id, nombre) VALUES ('c2', 'Movilidad')");
+    });
+
+    expect(await servicio.ejecutar('SELECT id FROM categoria ORDER BY id')).toEqual([{ id: 'c1' }, { id: 'c2' }]);
+    await servicio.cerrar();
+  });
+
+  it('transaccion() deshace todas las escrituras, incluidas las de transacciones anidadas, si la operación falla', async () => {
+    const servicio = new SqliteConexionService();
+    await servicio.inicializar({ fabricaWorker: crearWorkerDeMemoriaParaPruebas });
+
+    await expect(
+      servicio.transaccion(async () => {
+        await servicio.ejecutarSinResultado("INSERT INTO categoria (id, nombre) VALUES ('c1', 'Fuerza')");
+        await servicio.transaccion(() =>
+          servicio.ejecutarSinResultado("INSERT INTO categoria (id, nombre) VALUES ('c2', 'Movilidad')")
+        );
+        throw new Error('fallo al marcar cambios pendientes');
+      })
+    ).rejects.toThrow('fallo al marcar cambios pendientes');
+
+    expect(await servicio.ejecutar('SELECT id FROM categoria')).toEqual([]);
+    await servicio.transaccion(() =>
+      servicio.ejecutarSinResultado("INSERT INTO categoria (id, nombre) VALUES ('c3', 'Cardio')")
+    );
+    expect(await servicio.ejecutar('SELECT id FROM categoria')).toEqual([{ id: 'c3' }]);
+    await servicio.cerrar();
+  });
+
   it('cuando existe un Worker global y no se fuerza memoria ni se inyecta fábrica, intenta crear el Worker real por defecto', async () => {
     class WorkerDePruebaGlobal {
       onmessage: ((evento: MessageEvent<RespuestaConexionSqlite>) => void) | null = null;

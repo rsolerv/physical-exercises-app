@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatBottomSheet, MatBottomSheetModule, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
@@ -94,6 +95,7 @@ class PanelMasComponent {
     MatIconModule,
     MatButtonModule,
     MatTooltipModule,
+    MatProgressSpinnerModule,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
@@ -110,6 +112,7 @@ export class ShellComponent implements OnInit {
   readonly esMovil = computed(() => this.anchoViewport() <= 599);
   readonly esRiel = computed(() => this.anchoViewport() > 599 && this.anchoViewport() < 1280);
   readonly masAbierto = signal(false);
+  readonly sincronizacionInicialEnCurso = this.sincronizarAlIniciar.enCurso;
 
   ngOnInit(): void {
     void this.sincronizarAlIniciar.ejecutar();

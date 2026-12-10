@@ -1,4 +1,8 @@
-<div class="shell">
+<div
+  class="shell"
+  [attr.inert]="sincronizacionInicialEnCurso() ? '' : null"
+  [attr.aria-busy]="sincronizacionInicialEnCurso()"
+>
   @if (esRiel()) {
     <nav class="shell__riel-lateral" aria-label="Navegación principal">
       @for (entrada of entradasMenu; track entrada.ruta) {
@@ -112,3 +116,12 @@
     </nav>
   }
 </div>
+
+@if (sincronizacionInicialEnCurso()) {
+  <div class="shell__bloqueo-sincronizacion" role="status" aria-live="polite">
+    <div class="shell__bloqueo-sincronizacion-panel">
+      <mat-progress-spinner mode="indeterminate" diameter="40" aria-hidden="true" />
+      <p>Sincronizando tus datos…</p>
+    </div>
+  </div>
+}

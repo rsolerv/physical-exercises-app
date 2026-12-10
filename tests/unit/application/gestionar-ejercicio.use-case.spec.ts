@@ -1,8 +1,10 @@
+import { PROVEEDOR_TRANSACCION_INMEDIATA } from '../../fixtures/transaccion-inmediata';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { GestionarEjercicioUseCase } from '../../../src/app/application/casos-uso/gestionar-ejercicio.use-case';
 import { EjercicioRepositoryPort } from '../../../src/app/application/ports/ejercicio-repository.port';
 import { AjustesRepositoryPort } from '../../../src/app/application/ports/ajustes-repository.port';
+import { TransaccionPort } from '../../../src/app/application/ports/transaccion.port';
 import { PlanificacionRepositoryPort } from '../../../src/app/application/ports/planificacion-repository.port';
 import { ErrorValidacion } from '../../../src/app/domain/errores/errores-dominio';
 import type { DatosNuevoEjercicio, Ejercicio } from '../../../src/app/domain/ejercicio/ejercicio.entity';
@@ -65,6 +67,7 @@ describe('GestionarEjercicioUseCase', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        PROVEEDOR_TRANSACCION_INMEDIATA,
         { provide: EjercicioRepositoryPort, useValue: ejercicioRepo },
         { provide: PlanificacionRepositoryPort, useValue: planificacionRepo },
         { provide: AjustesRepositoryPort, useValue: ajustesRepo },
@@ -78,6 +81,28 @@ describe('GestionarEjercicioUseCase', () => {
     expect(creado.id).toBe('nuevo-id');
     expect(ejercicioRepo.crear).toHaveBeenCalledWith(datosValidos());
     expect(ajustesRepo.marcarCambiosLocalesPendientes).toHaveBeenCalledOnce();
+  });
+
+  it('guarda el ejercicio y marca cambios pendientes dentro de la misma transacción', async () => {
+    const llamadas: string[] = [];
+    const transaccion = TestBed.inject(TransaccionPort);
+    vi.spyOn(transaccion, 'ejecutar').mockImplementation(async (operacion) => {
+      llamadas.push('inicio');
+      const resultado = await operacion();
+      llamadas.push('fin');
+      return resultado;
+    });
+    vi.mocked(ejercicioRepo.crear).mockImplementation(async (datos) => {
+      llamadas.push('crear');
+      return { id: 'nuevo-id', ...datos } as Ejercicio;
+    });
+    vi.mocked(ajustesRepo.marcarCambiosLocalesPendientes).mockImplementation(async () => {
+      llamadas.push('marcar');
+    });
+
+    await caso.crear(datosValidos());
+
+    expect(llamadas).toEqual(['inicio', 'crear', 'marcar', 'fin']);
   });
 
   it('valida con el dominio antes de guardar: rechaza un ejercicio sin nombre sin llegar al repositorio', async () => {

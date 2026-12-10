@@ -1,6 +1,7 @@
 # Contrato: GitHubSyncPort
 
 
+
 **Capa que lo define**: Application (puerto) · **Capa que lo implementa**: Infrastructure (cliente HTTP de la API de contenidos de GitHub)
 
 El puerto solo transporta datos (leer/escribir en el repositorio). La decisión de qué hacer (subir, descargar o pedir al usuario que elija) la toma el caso de uso puro de dominio `decidir-accion-sincronizacion`, y la orquesta el caso de uso de Application `sincronizar-github`.
@@ -21,11 +22,14 @@ interface GitHubSyncPort {
     imagenes: ImagenArchivoJSON[],
     shaEsperado: string | null
   ): Promise<{ shaNuevo: string }>;
-  // Sube cada imagen de archivo como un documento JSON independiente `imagenes/<id>.json`
-  // y después datos.json. Usa shaEsperado como control de concurrencia optimista: si GitHub
-  // ya tiene otro SHA, lanza ErrorConflictoRemoto sin sobrescribir nada. Para cada imagen,
-  // consulta primero su SHA remoto: lo envía al actualizar un documento existente y lo omite
-  // al crear uno nuevo.
+  // Lista una vez `imagenes/` (GET /contents/imagenes; 404 = carpeta vacía) para conocer el SHA
+  // de cada documento. Sube solo las imágenes cuyo SHA de blob Git calculado localmente
+  // (sha1("blob <bytes>\0" + JSON)) difiere del remoto, enviando ese SHA al actualizar y
+  // omitiéndolo al crear. Después escribe datos.json usando shaEsperado como control de
+  // concurrencia optimista: si GitHub ya tiene otro SHA, lanza ErrorConflictoRemoto sin
+  // sobrescribirlo. Por último borra (DELETE /contents/imagenes/<id>.json con su SHA) los
+  // documentos de imagen que datos.json ya no referencia, como mejor esfuerzo: un fallo
+  // al borrar no invalida la escritura y se reintenta en la siguiente subida.
 
   leerImagen(credenciales: CredencialesGitHub, ruta: string): Promise<ImagenArchivoJSON>;
   // Descarga y parsea un documento imagenes/<id>.json; usa la API de blobs si la

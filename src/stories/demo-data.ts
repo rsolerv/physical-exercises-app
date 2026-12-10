@@ -6,6 +6,7 @@ import { CategoriaRepositoryPort } from '../app/application/ports/categoria-repo
 import { EjercicioRepositoryPort } from '../app/application/ports/ejercicio-repository.port';
 import { PlanificacionRepositoryPort } from '../app/application/ports/planificacion-repository.port';
 import { ProgresoDiarioRepositoryPort } from '../app/application/ports/progreso-diario-repository.port';
+import { TransaccionPort } from '../app/application/ports/transaccion.port';
 import { BuscarEjerciciosUseCase } from '../app/application/casos-uso/buscar-ejercicios.use-case';
 import type { CriteriosBusquedaEjercicios } from '../app/application/models/busqueda-ejercicios';
 import { ConsultarPlanificacionUseCase } from '../app/application/casos-uso/consultar-planificacion.use-case';
@@ -23,6 +24,11 @@ import { DIAS_SEMANA_ORDENADOS, crearDiasVacios } from '../app/domain/planificac
 import { ConflictoSincronizacionEstadoService } from '../app/presentation/sincronizacion/conflicto-sincronizacion-estado.service';
 import { MensajeFeedbackService } from '../app/presentation/compartido/ui/mensaje-feedback.service';
 import { DescargaArchivoService } from '../app/presentation/sincronizacion/copia-manual/descarga-archivo.service';
+
+/** Transacción de demostración: los repositorios de las historias son en memoria y no necesitan confirmar nada. */
+export const TRANSACCION_DEMO: TransaccionPort = {
+  ejecutar: <T>(operacion: () => Promise<T>) => operacion(),
+};
 
 export const CATEGORIAS_DEMO: Categoria[] = [
   { id: 'fuerza', nombre: 'Fuerza', descripcion: 'Ejercicios de fuerza' },
@@ -188,6 +194,7 @@ export const DEMO_PROVIDERS: Provider[] = [
       marcar: async () => undefined,
     },
   },
+  { provide: TransaccionPort, useValue: TRANSACCION_DEMO },
   {
     provide: AjustesRepositoryPort,
     useValue: {

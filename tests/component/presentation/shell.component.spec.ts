@@ -1,7 +1,8 @@
+import { PROVEEDOR_TRANSACCION_INMEDIATA } from '../../fixtures/transaccion-inmediata';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -46,6 +47,7 @@ describe('ShellComponent (navegación)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        PROVEEDOR_TRANSACCION_INMEDIATA,
         provideZonelessChangeDetection(),
         provideRouter(routes),
         provideNoopAnimations(),
@@ -64,7 +66,7 @@ describe('ShellComponent (navegación)', () => {
           },
         },
         { provide: MensajeFeedbackService, useValue: { mostrarExito: vi.fn(), mostrarError: vi.fn() } },
-        { provide: SincronizarAlIniciarService, useValue: { ejecutar: vi.fn().mockResolvedValue(undefined) } },
+        { provide: SincronizarAlIniciarService, useValue: { ejecutar: vi.fn().mockResolvedValue(undefined), enCurso: signal(false) } },
         {
           provide: PlanificacionRepositoryPort,
           useValue: {

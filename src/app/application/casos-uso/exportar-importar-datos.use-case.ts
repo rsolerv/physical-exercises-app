@@ -6,6 +6,7 @@ import { EjercicioRepositoryPort } from '../ports/ejercicio-repository.port';
 import { CategoriaRepositoryPort } from '../ports/categoria-repository.port';
 import { PlanificacionRepositoryPort } from '../ports/planificacion-repository.port';
 import { ProgresoDiarioRepositoryPort } from '../ports/progreso-diario-repository.port';
+import { TransaccionPort } from '../ports/transaccion.port';
 import { ErrorValidacion } from '../../domain/errores/errores-dominio';
 import { TAMANO_MAXIMO_IMAGEN_BYTES } from '../../domain/ejercicio/validar-ejercicio';
 import { extraerPautaObservaciones } from '../../domain/ejercicio/extraer-pauta-observaciones';
@@ -39,6 +40,8 @@ export class ExportarImportarDatosUseCase {
   private readonly categoriaRepository = inject(CategoriaRepositoryPort);
   private readonly planificacionRepository = inject(PlanificacionRepositoryPort);
   private readonly progresoDiarioRepository = inject(ProgresoDiarioRepositoryPort);
+  private readonly transaccion = inject(TransaccionPort);
+
   async exportar(): Promise<ResultadoExportacion> {
     const ejercicios = await this.ejercicioRepository.listarTodos();
     const categorias = await this.categoriaRepository.listarTodas();
@@ -146,6 +149,15 @@ export class ExportarImportarDatosUseCase {
       imagenesOmitidas += omitidas;
     }
 
+    await this.transaccion.ejecutar(() => this.reemplazarDatosLocales(datos, imagenesPorEjercicio));
+
+    return { imagenesOmitidas };
+  }
+
+  private async reemplazarDatosLocales(
+    datos: ExportacionJSON,
+    imagenesPorEjercicio: Map<string, ImagenEjercicio[]>
+  ): Promise<void> {
     const ejerciciosActuales = await this.ejercicioRepository.listarTodos();
     for (const ejercicio of ejerciciosActuales) {
       await this.ejercicioRepository.eliminar(ejercicio.id);
@@ -209,8 +221,6 @@ export class ExportarImportarDatosUseCase {
         await this.progresoDiarioRepository.marcar(parsearFechaIsoLocal(registro.fecha), ejercicioIdNuevo, registro.realizado);
       }
     }
-
-    return { imagenesOmitidas };
   }
 
   private async resolverImagenes(

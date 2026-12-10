@@ -1,3 +1,4 @@
+import { PROVEEDOR_TRANSACCION_INMEDIATA } from '../../fixtures/transaccion-inmediata';
 import { describe, it, expect, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
@@ -16,6 +17,7 @@ describe('GestionarPlanificacionUseCase', () => {
     const marcarCambiosLocalesPendientes = vi.fn().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
+        PROVEEDOR_TRANSACCION_INMEDIATA,
         provideZonelessChangeDetection(),
         { provide: PlanificacionRepositoryPort, useValue: repo },
         { provide: AjustesRepositoryPort, useValue: { marcarCambiosLocalesPendientes } },

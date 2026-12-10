@@ -83,10 +83,11 @@ export abstract class GitHubSyncPort {
   abstract leerRemoto(credenciales: CredencialesGitHub): Promise<LecturaRemota>;
 
   /**
-   * Sube cada imagen de archivo como un documento JSON independiente
-   * `imagenes/<id>.json` y después `datos.json`. Usa `shaEsperado` como
-   * control de concurrencia optimista: si GitHub ya tiene otro SHA, lanza
-   * `ErrorConflictoRemoto` sin sobrescribir nada.
+   * Sube como documento JSON independiente `imagenes/<id>.json` cada imagen
+   * de archivo cuyo contenido difiere del remoto (comparando el SHA del blob)
+   * y después `datos.json`. Usa `shaEsperado` como control de concurrencia
+   * optimista: si GitHub ya tiene otro SHA, lanza `ErrorConflictoRemoto` sin
+   * sobrescribir `datos.json`. Por último borra las imágenes huérfanas.
    */
   abstract escribirRemoto(
     credenciales: CredencialesGitHub,

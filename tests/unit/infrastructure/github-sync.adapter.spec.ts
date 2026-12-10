@@ -2,8 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { provideHttpClientTesting, HttpTestingController, type TestRequest } from '@angular/common/http/testing';
 import { GithubSyncAdapter } from '../../../src/app/infrastructure/github-sync/github-sync.adapter';
+import { calcularShaBlobGit } from '../../../src/app/infrastructure/sincronizacion/hash-contenido';
 import {
   ErrorAutenticacionGitHub,
   ErrorConflictoRemoto,
@@ -23,6 +24,19 @@ function aBase64(texto: string): string {
 /** Da tiempo a que se resuelvan las promesas encadenadas de `firstValueFrom` entre dos peticiones HTTP consecutivas. */
 function flushMicrotareas(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+const URL_CONTENIDOS = 'https://api.github.com/repos/owner/data-physical-exercises/contents';
+
+/** Espera a que llegue una petición que depende de un cálculo asíncrono previo (p. ej. el SHA del contenido). */
+async function esperarSolicitud(url: string): Promise<TestRequest> {
+  const httpMock = TestBed.inject(HttpTestingController);
+  for (let intento = 0; intento < 200; intento++) {
+    const [solicitud] = httpMock.match(url);
+    if (solicitud) return solicitud;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error(`No ha llegado la petición a ${url}.`);
 }
 
 describe('GithubSyncAdapter', () => {
@@ -81,55 +95,62 @@ describe('GithubSyncAdapter', () => {
     expect(resultado).toEqual({ existe: false });
   });
 
-  it('escribirRemoto() usa el SHA remoto al actualizar una imagen y después escribe datos.json con su SHA esperado', async () => {
-    const imagen: ImagenArchivoJSON = { id: 'img-1', nombreArchivo: 'foto.png', tipoMime: 'image/png', contenidoBase64: 'QUJD' };
-    const promesa = adapter.escribirRemoto(CREDENCIALES, DATOS_VACIOS, [imagen], 'sha-anterior');
+  it('escribirRemoto() omite las imágenes con el mismo SHA de contenido, actualiza las cambiadas y borra las huérfanas', async () => {
+    const igual: ImagenArchivoJSON = { id: 'img-1', nombreArchivo: 'foto.png', tipoMime: 'image/png', contenidoBase64: 'QUJD' };
+    const cambiada: ImagenArchivoJSON = { id: 'img-2', nombreArchivo: 'otra.png', tipoMime: 'image/png', contenidoBase64: 'REVG' };
+    const promesa = adapter.escribirRemoto(CREDENCIALES, DATOS_VACIOS, [igual, cambiada], 'sha-anterior');
 
-    const lecturaImagen = httpMock.expectOne(
-      'https://api.github.com/repos/owner/data-physical-exercises/contents/imagenes/img-1.json'
-    );
-    expect(lecturaImagen.request.method).toBe('GET');
-    lecturaImagen.flush({ sha: 'sha-imagen-anterior' });
-    await flushMicrotareas();
+    const listado = httpMock.expectOne(`${URL_CONTENIDOS}/imagenes`);
+    expect(listado.request.method).toBe('GET');
+    listado.flush([
+      { name: 'img-1.json', sha: await calcularShaBlobGit(JSON.stringify(igual)), type: 'file' },
+      { name: 'img-2.json', sha: 'sha-imagen-anterior', type: 'file' },
+      { name: 'huerfana.json', sha: 'sha-huerfana', type: 'file' },
+    ]);
 
-    const peticionImagen = httpMock.expectOne(
-      'https://api.github.com/repos/owner/data-physical-exercises/contents/imagenes/img-1.json'
-    );
+    const peticionImagen = await esperarSolicitud(`${URL_CONTENIDOS}/imagenes/img-2.json`);
     expect(peticionImagen.request.method).toBe('PUT');
     expect(peticionImagen.request.body.sha).toBe('sha-imagen-anterior');
     peticionImagen.flush({ content: { sha: 'sha-imagen' } });
-    await flushMicrotareas();
 
-    const peticionDatos = httpMock.expectOne('https://api.github.com/repos/owner/data-physical-exercises/contents/datos.json');
+    const peticionDatos = await esperarSolicitud(`${URL_CONTENIDOS}/datos.json`);
     expect(peticionDatos.request.method).toBe('PUT');
     expect(peticionDatos.request.body.sha).toBe('sha-anterior');
     peticionDatos.flush({ content: { sha: 'sha-nuevo' } });
 
-    const resultado = await promesa;
-    expect(resultado).toEqual({ shaNuevo: 'sha-nuevo' });
+    const borrado = await esperarSolicitud(`${URL_CONTENIDOS}/imagenes/huerfana.json`);
+    expect(borrado.request.method).toBe('DELETE');
+    expect(borrado.request.body).toEqual({ message: 'Eliminar imagenes/huerfana.json', sha: 'sha-huerfana' });
+    borrado.flush({ commit: {} });
+
+    await expect(promesa).resolves.toEqual({ shaNuevo: 'sha-nuevo' });
+    expect(httpMock.match(`${URL_CONTENIDOS}/imagenes/img-1.json`)).toHaveLength(0);
   });
 
-  it('escribirRemoto() crea una imagen nueva sin SHA cuando todavía no existe en GitHub', async () => {
+  it('escribirRemoto() crea una imagen nueva sin SHA cuando la carpeta de imágenes todavía no existe', async () => {
     const imagen: ImagenArchivoJSON = { id: 'img-nueva', nombreArchivo: 'foto.png', tipoMime: 'image/png', contenidoBase64: 'QUJD' };
     const promesa = adapter.escribirRemoto(CREDENCIALES, DATOS_VACIOS, [imagen], null);
 
-    const lecturaImagen = httpMock.expectOne(
-      'https://api.github.com/repos/owner/data-physical-exercises/contents/imagenes/img-nueva.json'
-    );
-    expect(lecturaImagen.request.method).toBe('GET');
-    lecturaImagen.flush({ message: 'Not Found' }, { status: 404, statusText: 'Not Found' });
-    await flushMicrotareas();
+    httpMock.expectOne(`${URL_CONTENIDOS}/imagenes`).flush({ message: 'Not Found' }, { status: 404, statusText: 'Not Found' });
 
-    const peticionImagen = httpMock.expectOne(
-      'https://api.github.com/repos/owner/data-physical-exercises/contents/imagenes/img-nueva.json'
-    );
+    const peticionImagen = await esperarSolicitud(`${URL_CONTENIDOS}/imagenes/img-nueva.json`);
     expect(peticionImagen.request.method).toBe('PUT');
     expect(peticionImagen.request.body.sha).toBeUndefined();
     peticionImagen.flush({ content: { sha: 'sha-imagen-nueva' } });
-    await flushMicrotareas();
 
-    const peticionDatos = httpMock.expectOne('https://api.github.com/repos/owner/data-physical-exercises/contents/datos.json');
+    const peticionDatos = await esperarSolicitud(`${URL_CONTENIDOS}/datos.json`);
     peticionDatos.flush({ content: { sha: 'sha-nuevo' } });
+    await expect(promesa).resolves.toEqual({ shaNuevo: 'sha-nuevo' });
+  });
+
+  it('escribirRemoto() da por completada la escritura aunque falle el borrado de una imagen huérfana', async () => {
+    const promesa = adapter.escribirRemoto(CREDENCIALES, DATOS_VACIOS, [], 'sha-anterior');
+
+    httpMock.expectOne(`${URL_CONTENIDOS}/imagenes`).flush([{ name: 'huerfana.json', sha: 'sha-huerfana', type: 'file' }]);
+    (await esperarSolicitud(`${URL_CONTENIDOS}/datos.json`)).flush({ content: { sha: 'sha-nuevo' } });
+    (await esperarSolicitud(`${URL_CONTENIDOS}/imagenes/huerfana.json`))
+      .flush({ message: 'Conflict' }, { status: 409, statusText: 'Conflict' });
+
     await expect(promesa).resolves.toEqual({ shaNuevo: 'sha-nuevo' });
   });
 
@@ -198,7 +219,8 @@ describe('GithubSyncAdapter', () => {
     const promesa = adapter.escribirRemoto(CREDENCIALES, DATOS_VACIOS, [], 'sha-antiguo');
     const esperacion = expect(promesa).rejects.toThrow(ErrorConflictoRemoto);
 
-    const peticion = httpMock.expectOne('https://api.github.com/repos/owner/data-physical-exercises/contents/datos.json');
+    httpMock.expectOne(`${URL_CONTENIDOS}/imagenes`).flush([]);
+    const peticion = await esperarSolicitud(`${URL_CONTENIDOS}/datos.json`);
     peticion.flush({ message: 'Conflict' }, { status: 409, statusText: 'Conflict' });
 
     await esperacion;
@@ -237,7 +259,8 @@ describe('GithubSyncAdapter', () => {
   it('el token solo se envía en la cabecera de autorización, nunca en el cuerpo de la petición', async () => {
     const promesa = adapter.escribirRemoto(CREDENCIALES, DATOS_VACIOS, [], null);
 
-    const peticion = httpMock.expectOne('https://api.github.com/repos/owner/data-physical-exercises/contents/datos.json');
+    httpMock.expectOne(`${URL_CONTENIDOS}/imagenes`).flush([]);
+    const peticion = await esperarSolicitud(`${URL_CONTENIDOS}/datos.json`);
     expect(JSON.stringify(peticion.request.body)).not.toContain('token-secreto');
     expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-secreto');
     peticion.flush({ content: { sha: 'sha-nuevo' } });

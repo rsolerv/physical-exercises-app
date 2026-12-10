@@ -1,3 +1,4 @@
+import { PROVEEDOR_TRANSACCION_INMEDIATA } from '../../fixtures/transaccion-inmediata';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { GestionarCategoriaUseCase } from '../../../src/app/application/casos-uso/gestionar-categoria.use-case';
@@ -50,6 +51,7 @@ describe('GestionarCategoriaUseCase', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        PROVEEDOR_TRANSACCION_INMEDIATA,
         { provide: CategoriaRepositoryPort, useValue: categoriaRepo },
         { provide: EjercicioRepositoryPort, useValue: ejercicioRepo },
         { provide: AjustesRepositoryPort, useValue: ajustesRepo },

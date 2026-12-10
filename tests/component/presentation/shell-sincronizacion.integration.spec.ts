@@ -1,3 +1,4 @@
+import { PROVEEDOR_TRANSACCION_INMEDIATA } from '../../fixtures/transaccion-inmediata';
 import { describe, it, expect, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -20,6 +21,7 @@ describe('Integración de rutas de sincronización (US5)', () => {
   function configurar() {
     TestBed.configureTestingModule({
       providers: [
+        PROVEEDOR_TRANSACCION_INMEDIATA,
         provideZonelessChangeDetection(),
         provideRouter(routes),
         provideNoopAnimations(),

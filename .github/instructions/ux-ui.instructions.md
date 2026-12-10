@@ -65,7 +65,7 @@ Aplica a los cambios grandes de presentación: pantalla o flujo nuevo, rediseño
 
 ### Responsable
 
-El agente `ux-ui-expert` (`.github/agents/ux-ui-expert.agent.md`) es el responsable de crear las historias de Storybook, presentarlas al propietario y pedir su aprobación. Debe trabajar a partir del diseño SDD de la feature en curso (carpeta indicada en `.specify/feature.json`) y de estas normas:
+El agente `ux-ui-expert` es el responsable de crear las historias de Storybook, presentarlas al propietario y pedir su aprobación. Debe trabajar a partir del diseño SDD de la feature en curso (carpeta indicada en `.specify/feature.json`) y de estas normas:
 
 - `spec.md`: historias de usuario, escenarios de aceptación, requisitos funcionales y casos límite que determinan las pantallas y sus estados.
 - `plan.md`, `research.md` y `contracts/` (en especial `contracts/interfaz-usuario.md` si existe): decisiones de diseño y contratos de interfaz. Las decisiones transversales están en `specs/001-gestion-ejercicios-fisicos/research.md`.

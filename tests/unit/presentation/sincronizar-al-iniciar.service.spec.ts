@@ -84,6 +84,23 @@ describe('SincronizarAlIniciarService', () => {
     expect(mostrarError).toHaveBeenCalledWith('No hay conexión.');
   });
 
+  it('mantiene la interfaz bloqueada mientras dura la sincronización inicial, incluso si falla', async () => {
+    configurar('github');
+    let rechazar!: (error: Error) => void;
+    sincronizar.mockReturnValue(new Promise((_resolve, reject) => (rechazar = reject)));
+    const servicio = TestBed.inject(SincronizarAlIniciarService);
+
+    expect(servicio.enCurso()).toBe(false);
+    const ejecucion = servicio.ejecutar();
+    expect(servicio.enCurso()).toBe(true);
+    await vi.waitFor(() => expect(sincronizar).toHaveBeenCalled());
+    expect(servicio.enCurso()).toBe(true);
+
+    rechazar(new Error('No hay conexión.'));
+    await ejecucion;
+    expect(servicio.enCurso()).toBe(false);
+  });
+
   it('evita ejecutar dos veces la sincronización de inicio', async () => {
     configurar('github');
     sincronizar.mockResolvedValue({ tipo: 'completada', accion: 'nada' });
